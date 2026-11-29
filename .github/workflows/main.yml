@@ -68,8 +68,7 @@ jobs:
       - name: Initialize Capacitor
         run: |
           npx cap init Puchuuu com.vinaykola.puchuuu \
-            --web-dir .output/public \
-            --npm-client bun
+            --web-dir .output/public
 
       - name: Add Android Platform
         run: npx cap add android
