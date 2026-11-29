@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,4 +28,12 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
+
+## PUCHUUU architecture
+
+- Keep the existing TanStack Start routing and React/Vite bootstrap; this is the supported framework and is compatible with a future wrapper.
+- Place browser-safe typed integration contracts in `src/types`, replaceable session repositories in `src/services`, and UI flows in `src/features`; native APIs must never be coupled to UI.
+- Share one session-only prototype store through the root provider; do not use durable browser storage or cloud services for this frontend milestone.
+- Keep unconnected providers honest: return structured unavailable outcomes, never simulated AI replies or native action successes.
