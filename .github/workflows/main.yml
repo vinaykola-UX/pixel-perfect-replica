@@ -32,5 +32,8 @@ jobs:
       - name: Test
         run: bun run test
 
-      - name: Build
+      - name: Web Build
         run: bun run build
+
+      - name: Mobile SPA Build
+        run: bun run vite build --config vite.mobile.config.ts
