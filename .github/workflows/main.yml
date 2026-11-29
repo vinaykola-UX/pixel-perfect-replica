@@ -1,4 +1,4 @@
-name: Puchuuu Verification
+name: Puchuuu Android Build
 
 on:
   push:
@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  android:
+    name: Build Puchuuu APK
     runs-on: ubuntu-latest
 
     steps:
@@ -24,6 +25,20 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -34,22 +49,44 @@ jobs:
       - name: Test
         run: bun run test
 
-      - name: Web Build
-        run: bun run build
-
-      - name: Mobile SPA Build
+      - name: Build Mobile Web
         run: bun run vite build --config vite.mobile.config.ts
 
-      - name: Verify Mobile Output
+      - name: Verify Mobile Web Output
         run: |
           test -f .output/public/index.html
-          echo "Mobile index.html exists"
-          find .output/public -maxdepth 2 -type f | sort
+          echo "Mobile web output verified"
+          du -sh .output/public
 
-      - name: Upload Mobile Web Build
+      - name: Install Capacitor 8
+        run: |
+          npm install --no-save --package-lock=false \
+            @capacitor/core@8 \
+            @capacitor/cli@8 \
+            @capacitor/android@8
+
+      - name: Initialize Capacitor
+        run: |
+          npx cap init Puchuuu com.vinaykola.puchuuu \
+            --web-dir .output/public \
+            --npm-client bun
+
+      - name: Add Android Platform
+        run: npx cap add android
+
+      - name: Sync Android
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Puchuuu APK
         uses: actions/upload-artifact@v4
         with:
-          name: puchuuu-mobile-web
-          path: .output/public/
+          name: Puchuuu-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
