@@ -1,20 +1,6 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
-
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPrototypeServices } from "./prototype";
-
-import type {
-  Memory,
-  Reminder,
-  Message,
-  ActionLog,
-  Preferences,
-} from "@/types/puchuuu";
+import type { Memory, Reminder, Message, ActionLog, Preferences } from "@/types/puchuuu";
 
 const STORAGE_KEY = "puchuuu:local-state:v1";
 
@@ -49,11 +35,9 @@ function readStorage(): Partial<PersistedState> | null {
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-
     if (!raw) return null;
 
     const data = JSON.parse(raw);
-
     if (!data || data.version !== 1) return null;
 
     return {
@@ -84,23 +68,14 @@ function saveStorage(data: PersistedState) {
 
 function usePrototypeValue() {
   const [services] = useState(createPrototypeServices);
-
   const [revision, setRevision] = useState(0);
-
-  const [preferences, setPreferences] =
-    useState<Preferences>(defaultPreferences);
-
+  const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
   const [messages, setMessages] = useState<Message[]>([]);
-
   const [activity, setActivity] = useState<ActionLog[]>([]);
-
   const [onboarded, setOnboarded] = useState(false);
-
   const [notice, setNotice] = useState("");
-
   const [hydrated, setHydrated] = useState(false);
 
-  // Restore saved data when the application starts.
   useEffect(() => {
     const saved = readStorage();
 
@@ -124,7 +99,6 @@ function usePrototypeValue() {
     setHydrated(true);
   }, [services]);
 
-  // Save changes automatically.
   useEffect(() => {
     if (!hydrated) return;
 
@@ -137,19 +111,9 @@ function usePrototypeValue() {
       memories: services.memories.list(),
       reminders: services.reminders.list(),
     });
-  }, [
-    hydrated,
-    preferences,
-    messages,
-    activity,
-    onboarded,
-    revision,
-    services,
-  ]);
+  }, [hydrated, preferences, messages, activity, onboarded, revision, services]);
 
-  const refresh = () => {
-    setRevision((value) => value + 1);
-  };
+  const refresh = () => setRevision((value) => value + 1);
 
   const putMemory = (item: Memory) => {
     services.memories.put(item);
@@ -163,9 +127,7 @@ function usePrototypeValue() {
       if (memory.relatedIds.includes(id)) {
         services.memories.put({
           ...memory,
-          relatedIds: memory.relatedIds.filter(
-            (relatedId) => relatedId !== id,
-          ),
+          relatedIds: memory.relatedIds.filter((relatedId) => relatedId !== id),
         });
       }
     }
@@ -183,11 +145,7 @@ function usePrototypeValue() {
     refresh();
   };
 
-  const log = (
-    requestedAction: string,
-    status: ActionLog["status"],
-    result: string,
-  ) => {
+  const log = (requestedAction: string, status: ActionLog["status"], result: string) => {
     const id = crypto.randomUUID();
 
     setActivity((value) => [
@@ -204,22 +162,12 @@ function usePrototypeValue() {
     return id;
   };
 
-  const updateLog = (
-    id: string,
-    status: ActionLog["status"],
-    result: string,
-  ) => {
+  const updateLog = (id: string, status: ActionLog["status"], result: string) =>
     setActivity((value) =>
-      value.map((item) =>
-        item.id === id ? { ...item, status, result } : item,
-      ),
+      value.map((item) => (item.id === id ? { ...item, status, result } : item)),
     );
-  };
 
-  const addMessage = (
-    role: Message["role"],
-    content: string,
-  ) => {
+  const addMessage = (role: Message["role"], content: string) => {
     setMessages((value) => [
       ...value,
       {
@@ -236,52 +184,38 @@ function usePrototypeValue() {
     refresh();
   };
 
-  const clearConversation = () => {
-    setMessages([]);
-  };
+  const clearConversation = () => setMessages([]);
 
   const deleteAll = () => {
     services.memories.clear();
     services.reminders.clear();
-
     setMessages([]);
     setActivity([]);
     setPreferences(defaultPreferences);
     setOnboarded(false);
-
     refresh();
   };
 
   return {
     services,
     revision,
-
     memories: services.memories.list(),
     reminders: services.reminders.list(),
-
     preferences,
     setPreferences,
-
     messages,
     activity,
-
     onboarded,
     setOnboarded,
-
     notice,
     setNotice,
-
     putMemory,
     removeMemory,
-
     putReminder,
     removeReminder,
-
     log,
     updateLog,
-
     addMessage,
-
     clearMemories,
     clearConversation,
     deleteAll,
@@ -290,21 +224,11 @@ function usePrototypeValue() {
 
 type PrototypeValue = ReturnType<typeof usePrototypeValue>;
 
-const PrototypeContext =
-  createContext<PrototypeValue | null>(null);
+const PrototypeContext = createContext<PrototypeValue | null>(null);
 
-export function PrototypeProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export function PrototypeProvider({ children }: { children: ReactNode }) {
   const value = usePrototypeValue();
-
-  return (
-    <PrototypeContext.Provider value={value}>
-      {children}
-    </PrototypeContext.Provider>
-  );
+  return <PrototypeContext.Provider value={value}>{children}</PrototypeContext.Provider>;
 }
 
 export function usePrototype() {
