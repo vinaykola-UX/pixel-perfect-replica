@@ -3,7 +3,10 @@ name: Puchuuu Verification
 on:
   push:
     branches:
-      - puchuuu/android-foundation
+      - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
