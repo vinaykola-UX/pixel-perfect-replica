@@ -15,8 +15,6 @@ MODEL_URL = (
     f"kws-models/{MODEL_NAME}.tar.bz2"
 )
 
-ASSETS.mkdir(parents=True, exist_ok=True)
-
 
 def run(command):
     subprocess.run(command, check=True)
@@ -24,7 +22,9 @@ def run(command):
 
 print("=== PUCHUUU WAKE WORD PREPARATION ===")
 
-# 1. Download model
+ASSETS.mkdir(parents=True, exist_ok=True)
+
+# 1. Download model if missing
 if not MODEL_DIR.exists():
     print("Downloading Sherpa-ONNX model...")
 
@@ -51,15 +51,13 @@ for filename in required_files:
     if not file_path.exists() or file_path.stat().st_size == 0:
         raise SystemExit(f"ERROR: Missing model file: {filename}")
 
-# 3. Verify Sherpa CLI
-run(["sherpa-onnx-cli", "text2token", "--help"])
-
-# 4. Generate custom keyword
+# 3. Prepare keyword input
 raw_keywords = ASSETS / "keywords_raw.txt"
 keywords_file = MODEL_DIR / "keywords.txt"
 
-raw_keywords.write_text("puchuuu\n", encoding="utf-8")
+raw_keywords.write_text("PUCHUUU\n", encoding="utf-8")
 
+# 4. Generate keyword tokens
 print("Generating PUCHUUU keyword tokens...")
 
 run([
@@ -71,20 +69,22 @@ run([
     "bpe",
     "--bpe-model",
     str(MODEL_DIR / "bpe.model"),
-    "--text",
     str(raw_keywords),
     str(keywords_file),
 ])
 
-# 5. Verify output
+# 5. Verify generated keyword file
 if not keywords_file.exists():
     raise SystemExit("ERROR: keywords.txt was not generated.")
 
-if not keywords_file.read_text(encoding="utf-8").strip():
+keyword_content = keywords_file.read_text(encoding="utf-8").strip()
+
+if not keyword_content:
     raise SystemExit("ERROR: Generated keyword file is empty.")
 
 print("====================================")
 print("PUCHUUU keyword preparation complete.")
 print(f"Model: {MODEL_DIR}")
 print(f"Keywords: {keywords_file}")
+print(f"Generated tokens: {keyword_content}")
 print("====================================")
