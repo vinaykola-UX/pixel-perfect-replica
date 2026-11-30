@@ -99,7 +99,6 @@ for path in (settings, root_build, app_build, variables, manifest):
     if not path.exists():
         raise SystemExit(f"Missing required file: {path}")
 
-# Register llama.cpp library.
 content = settings.read_text()
 
 if "include ':llama'" not in content:
@@ -110,7 +109,6 @@ if "include ':llama'" not in content:
 
 settings.write_text(content)
 
-# Add Kotlin Gradle plugin.
 content = root_build.read_text()
 kotlin_classpath = (
     "classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0'"
@@ -133,7 +131,6 @@ if kotlin_classpath not in content:
 
 root_build.write_text(content)
 
-# Add Kotlin support and llama dependency to the app.
 content = app_build.read_text()
 
 if "org.jetbrains.kotlin.android" not in content:
@@ -163,7 +160,6 @@ if "implementation project(':llama')" not in content:
 
 app_build.write_text(content)
 
-# llama.cpp requires Android API 33 or newer.
 content = variables.read_text()
 match = re.search(r"minSdkVersion\s*=\s*\d+", content)
 
@@ -178,7 +174,6 @@ content = (
 
 variables.write_text(content)
 
-# Configure the official llama.cpp Android library.
 module = android / module_path
 module.mkdir(parents=True, exist_ok=True)
 
@@ -231,10 +226,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlin {
-        jvmToolchain(17)
-    }
-
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -250,7 +241,6 @@ dependencies {
 }
 '''.strip() + "\n")
 
-# Add internet permission for the explicit model download.
 manifest_content = manifest.read_text()
 
 if "android.permission.INTERNET" not in manifest_content:
@@ -263,7 +253,6 @@ if "android.permission.INTERNET" not in manifest_content:
 
 manifest.write_text(manifest_content)
 
-# Create the native Capacitor plugin.
 package_dir = android / "app/src/main/java/com/vinaykola/puchuuu"
 package_dir.mkdir(parents=True, exist_ok=True)
 
@@ -507,4 +496,105 @@ class LocalLlmPlugin : Plugin() {
         scope.launch {
             try {
                 operationMutex.withLock {
-                   
+                    if (!modelLoaded) {
+                        throw Exception(
+                            "Local model is not loaded. Open Model Manager and load it first."
+                        )
+                    }
+
+                    val inference = getEngine()
+
+                    val response = inference
+                        .sendUserPrompt(prompt, 256)
+                        .toList()
+                        .joinToString("")
+
+                    if (response.isBlank()) {
+                        throw Exception("The local model returned an empty response")
+                    }
+
+                    val result = JSObject()
+                    result.put("response", response.trim())
+                    call.resolve(result)
+                }
+            } catch (error: Exception) {
+                call.reject(
+                    error.message ?: "Local generation failed"
+                )
+            }
+        }
+    }
+
+    @PluginMethod
+    fun removeModel(call: PluginCall) {
+        scope.launch {
+            try {
+                operationMutex.withLock {
+                    if (modelLoaded) {
+                        engine?.cleanUp()
+                        modelLoaded = false
+                    }
+
+                    modelFile.delete()
+                    File(
+                        context.filesDir,
+                        "$MODEL_FILENAME.part"
+                    ).delete()
+                }
+
+                val result = JSObject()
+                result.put("removed", true)
+                call.resolve(result)
+            } catch (error: Exception) {
+                call.reject(
+                    error.message ?: "Could not remove the model"
+                )
+            }
+        }
+    }
+
+    override fun handleOnDestroy() {
+        scope.cancel()
+        engine?.destroy()
+        engine = null
+        modelLoaded = false
+        super.handleOnDestroy()
+    }
+
+    companion object {
+        private const val MODEL_FILENAME =
+            "puchuuu-qwen-0.5b-q4km.gguf"
+
+        private const val MIN_MODEL_BYTES =
+            100L * 1024L * 1024L
+
+        private const val MODEL_URL =
+            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true"
+    }
+}
+'''.strip() + "\n"
+
+(package_dir / "LocalLlmPlugin.kt").write_text(plugin)
+
+main_activity = package_dir / "MainActivity.java"
+
+main_activity.write_text(r'''
+package com.vinaykola.puchuuu;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(LocalLlmPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+'''.strip() + "\n")
+
+print("Native LocalLlm plugin generated.")
+print("llama.cpp Gradle module registered.")
+PY
+
+echo "Puchuuu native AI integration prepared."
