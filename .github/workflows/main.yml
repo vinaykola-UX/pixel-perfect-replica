@@ -56,7 +56,7 @@ jobs:
 
       - name: Verify Sherpa dependencies
         run: |
-          python -c "import click, sentencepiece, pypinyin, sherpa_onnx; print('All Sherpa dependencies ready')"
+          python -c "import click, sentencepiece, pypinyin, sherpa_onnx; print('Sherpa dependencies ready')"
           sherpa-onnx-cli --help
 
       - name: Install project dependencies
@@ -92,6 +92,51 @@ jobs:
       - name: Add Android Platform
         run: npx cap add android
 
+      - name: Configure Maven mirrors
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          mirror_urls = [
+              "https://maven-central-asia.storage-download.googleapis.com/maven2/",
+              "https://maven-central.storage-download.googleapis.com/maven2/"
+          ]
+
+          files = [
+              Path("android/settings.gradle"),
+              Path("android/build.gradle")
+          ]
+
+          for path in files:
+              if not path.exists():
+                  raise FileNotFoundError(f"Missing Gradle file: {path}")
+
+              content = path.read_text()
+
+              for url in mirror_urls:
+                  if url not in content:
+                      content, count = re.subn(
+                          r"repositories\s*\{",
+                          lambda match: (
+                              match.group(0)
+                              + "\n        maven { url '"
+                              + url
+                              + "' }"
+                          ),
+                          content
+                      )
+
+                      if count == 0:
+                          raise RuntimeError(
+                              f"No repositories block found in {path}"
+                          )
+
+              path.write_text(content)
+              print(f"Configured Maven mirrors: {path}")
+
+          PY
+
       - name: Prepare llama.cpp Android source
         run: bash scripts/prepare-llama-android.sh
 
@@ -110,11 +155,15 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
+      - name: Verify Gradle repositories
+        run: |
+          grep -R "maven-central" android/settings.gradle android/build.gradle
+
       - name: Build Debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload Puchuuu APK
         uses: actions/upload-artifact@v4
