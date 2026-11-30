@@ -49,7 +49,8 @@ export function createPrototypeServices() {
   const reminders: ReminderRepository = {
     ...createRepository<Reminder>(),
     persistent: false,
-    schedule: () => unavailable("Android notifications are not connected. No notification was scheduled."),
+    schedule: () =>
+      unavailable("Android notifications are not connected. No notification was scheduled."),
   };
 
   const ai: AIProvider = {
@@ -102,12 +103,14 @@ export function createPrototypeServices() {
 
   const android: AndroidActionProvider = {
     connected: false,
-    execute: () => unavailable("Android integration not connected yet. No phone action was performed."),
+    execute: () =>
+      unavailable("Android integration not connected yet. No phone action was performed."),
   };
 
   const permissions: PermissionProvider = {
     status: () => "not-connected",
-    request: () => unavailable("Native permissions are not connected. No permission was requested."),
+    request: () =>
+      unavailable("Native permissions are not connected. No permission was requested."),
   };
 
   const model: ModelManager = {
