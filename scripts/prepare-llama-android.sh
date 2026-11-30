@@ -226,6 +226,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -240,7 +244,6 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
 '''.strip() + "\n")
-
 manifest_content = manifest.read_text()
 
 if "android.permission.INTERNET" not in manifest_content:
