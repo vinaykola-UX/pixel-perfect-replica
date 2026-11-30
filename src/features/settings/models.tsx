@@ -319,7 +319,9 @@ export function ModelsScreen() {
 
       <div className="privacy-note">
         <ShieldCheck className="size-4 shrink-0" />
-        <span>No hosted AI API. Model download requires internet; inference is intended to run locally.</span>
+        <span>
+          No hosted AI API. Model download requires internet; inference is intended to run locally.
+        </span>
       </div>
     </div>
   );
