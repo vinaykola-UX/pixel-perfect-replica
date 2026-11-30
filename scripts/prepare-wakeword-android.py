@@ -3,31 +3,41 @@ import subprocess
 import tarfile
 import urllib.request
 
-ROOT = Path("android/app/src/main/assets")
-MODEL_NAME = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
-MODEL_DIR = ROOT / MODEL_NAME
+ASSETS = Path("android/app/src/main/assets")
 
-ROOT.mkdir(parents=True, exist_ok=True)
+MODEL_NAME = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
+MODEL_DIR = ASSETS / MODEL_NAME
 
 ARCHIVE = Path("/tmp/puchuuu-kws-model.tar.bz2")
-URL = (
+
+MODEL_URL = (
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
-    "kws-models/"
-    f"{MODEL_NAME}.tar.bz2"
+    f"kws-models/{MODEL_NAME}.tar.bz2"
 )
 
-print("Downloading Sherpa-ONNX English wake-word model...")
+ASSETS.mkdir(parents=True, exist_ok=True)
 
+
+def run(command):
+    subprocess.run(command, check=True)
+
+
+print("=== PUCHUUU WAKE WORD PREPARATION ===")
+
+# 1. Download model
 if not MODEL_DIR.exists():
-    urllib.request.urlretrieve(URL, ARCHIVE)
+    print("Downloading Sherpa-ONNX model...")
+
+    urllib.request.urlretrieve(MODEL_URL, ARCHIVE)
 
     with tarfile.open(ARCHIVE, "r:bz2") as archive:
-        archive.extractall(ROOT, filter="data")
+        archive.extractall(ASSETS, filter="data")
 
 if not MODEL_DIR.exists():
-    raise SystemExit("ERROR: Wake-word model directory was not created.")
+    raise SystemExit("ERROR: Model directory was not created.")
 
-required = [
+# 2. Verify model files
+required_files = [
     "encoder-epoch-12-avg-2-chunk-16-left-64.onnx",
     "decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
     "joiner-epoch-12-avg-2-chunk-16-left-64.onnx",
@@ -35,41 +45,46 @@ required = [
     "bpe.model",
 ]
 
-for filename in required:
-    if not (MODEL_DIR / filename).exists():
+for filename in required_files:
+    file_path = MODEL_DIR / filename
+
+    if not file_path.exists() or file_path.stat().st_size == 0:
         raise SystemExit(f"ERROR: Missing model file: {filename}")
 
-print("Installing Sherpa-ONNX keyword tools...")
+# 3. Verify Sherpa CLI
+run(["sherpa-onnx-cli", "text2token", "--help"])
 
-subprocess.run(
-    ["python3", "-m", "pip", "install", "sherpa-onnx==1.13.5"],
-    check=True,
-)
-
-raw_keywords = ROOT / "keywords_raw.txt"
+# 4. Generate custom keyword
+raw_keywords = ASSETS / "keywords_raw.txt"
 keywords_file = MODEL_DIR / "keywords.txt"
 
-raw_keywords.write_text("PUCHUUU\n", encoding="utf-8")
+raw_keywords.write_text("puchuuu\n", encoding="utf-8")
 
-print("Generating custom PUCHUUU keyword tokens...")
+print("Generating PUCHUUU keyword tokens...")
 
-subprocess.run(
-    [
-        "sherpa-onnx-cli",
-        "text2token",
-        "--tokens",
-        str(MODEL_DIR / "tokens.txt"),
-        "--tokens-type",
-        "bpe",
-        "--bpe-model",
-        str(MODEL_DIR / "bpe.model"),
-        str(raw_keywords),
-        str(keywords_file),
-    ],
-    check=True,
-)
+run([
+    "sherpa-onnx-cli",
+    "text2token",
+    "--tokens",
+    str(MODEL_DIR / "tokens.txt"),
+    "--tokens-type",
+    "bpe",
+    "--bpe-model",
+    str(MODEL_DIR / "bpe.model"),
+    "--text",
+    str(raw_keywords),
+    str(keywords_file),
+])
 
-if not keywords_file.exists() or not keywords_file.read_text().strip():
-    raise SystemExit("ERROR: PUCHUUU keyword generation failed.")
+# 5. Verify output
+if not keywords_file.exists():
+    raise SystemExit("ERROR: keywords.txt was not generated.")
 
-print("Sherpa-ONNX model and PUCHUUU keyword configured successfully.")
+if not keywords_file.read_text(encoding="utf-8").strip():
+    raise SystemExit("ERROR: Generated keyword file is empty.")
+
+print("====================================")
+print("PUCHUUU keyword preparation complete.")
+print(f"Model: {MODEL_DIR}")
+print(f"Keywords: {keywords_file}")
+print("====================================")
