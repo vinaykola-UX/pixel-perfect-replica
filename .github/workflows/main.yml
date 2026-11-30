@@ -79,6 +79,9 @@ jobs:
       - name: Patch native model diagnostics
         run: python3 scripts/patch-llama-diagnostics.py
 
+      - name: Configure static CPU backend
+        run: python3 scripts/fix-llama-backend.py
+
       - name: Sync Android
         run: npx cap sync android
 
