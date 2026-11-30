@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-
 set -Eeuo pipefail
 
-# Puchuuu - llama.cpp Android integration
 LLAMA_REPO="https://github.com/ggml-org/llama.cpp.git"
 LLAMA_COMMIT="57577675aaefbc37119e7246f526843af2f44836"
 
@@ -11,63 +9,34 @@ ANDROID_DIR="$ROOT_DIR/android"
 LLAMA_DIR="$ANDROID_DIR/llama.cpp"
 LLAMA_MODULE="llama.cpp/examples/llama.android/lib"
 
-echo "======================================"
-echo " Puchuuu - llama.cpp integration"
-echo "======================================"
+echo "Preparing Puchuuu native AI runtime"
 
 if [ ! -d "$ANDROID_DIR" ]; then
-    echo "ERROR: Android project not found."
-    exit 1
+  echo "Android project not found"
+  exit 1
 fi
 
-# Download llama.cpp if it is not already present.
-if [ -d "$LLAMA_DIR/.git" ]; then
-    CURRENT_COMMIT="$(git -C "$LLAMA_DIR" rev-parse HEAD)"
-
-    if [ "$CURRENT_COMMIT" != "$LLAMA_COMMIT" ]; then
-        echo "ERROR: Incorrect llama.cpp commit."
-        exit 1
-    fi
-
-    echo "Verified existing llama.cpp source."
-elif [ ! -e "$LLAMA_DIR" ]; then
-    mkdir -p "$LLAMA_DIR"
-    cd "$LLAMA_DIR"
-
-    git init
-    git remote add origin "$LLAMA_REPO"
-
-    git fetch --depth 1 origin "$LLAMA_COMMIT"
-    git checkout --detach FETCH_HEAD
-
-    ACTUAL_COMMIT="$(git rev-parse HEAD)"
-
-    if [ "$ACTUAL_COMMIT" != "$LLAMA_COMMIT" ]; then
-        echo "ERROR: Commit verification failed."
-        exit 1
-    fi
-else
-    echo "ERROR: Invalid llama.cpp directory."
-    exit 1
+if [ ! -d "$LLAMA_DIR/.git" ]; then
+  mkdir -p "$LLAMA_DIR"
+  cd "$LLAMA_DIR"
+  git init
+  git remote add origin "$LLAMA_REPO"
+  git fetch --depth 1 origin "$LLAMA_COMMIT"
+  git checkout --detach FETCH_HEAD
 fi
 
-# Verify official Android library files.
+ACTUAL_COMMIT="$(git -C "$LLAMA_DIR" rev-parse HEAD)"
+
+if [ "$ACTUAL_COMMIT" != "$LLAMA_COMMIT" ]; then
+  echo "llama.cpp commit verification failed"
+  exit 1
+fi
+
 test -f "$LLAMA_DIR/examples/llama.android/lib/src/main/cpp/CMakeLists.txt"
 test -f "$LLAMA_DIR/examples/llama.android/lib/src/main/cpp/ai_chat.cpp"
 
-echo "llama.cpp source verified."
+sdkmanager --install "ndk;29.0.13113456" "cmake;3.31.6"
 
-# Install native Android build requirements.
-if ! command -v sdkmanager >/dev/null 2>&1; then
-    echo "ERROR: sdkmanager not found."
-    exit 1
-fi
-
-sdkmanager --install \
-    "ndk;29.0.13113456" \
-    "cmake;3.31.6"
-
-# Configure Gradle project.
 python3 - "$ANDROID_DIR" "$LLAMA_MODULE" <<'PY'
 import pathlib
 import re
@@ -80,12 +49,13 @@ settings = android / "settings.gradle"
 root_build = android / "build.gradle"
 app_build = android / "app" / "build.gradle"
 variables = android / "variables.gradle"
+manifest = android / "app" / "src" / "main" / "AndroidManifest.xml"
 
-for path in (settings, root_build, app_build, variables):
+for path in (settings, root_build, app_build, variables, manifest):
     if not path.exists():
-        raise SystemExit(f"ERROR: Required Gradle file missing: {path}")
+        raise SystemExit(f"Missing required file: {path}")
 
-# Register llama.cpp as a Gradle module.
+# Register llama.cpp library.
 content = settings.read_text()
 
 if "include ':llama'" not in content:
@@ -96,18 +66,19 @@ if "include ':llama'" not in content:
 
 settings.write_text(content)
 
-# Add Kotlin Gradle plugin to the root build.
+# Add Kotlin Gradle plugin.
 content = root_build.read_text()
-
 kotlin_classpath = (
     "classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0'"
 )
 
 if kotlin_classpath not in content:
-    match = re.search(r"classpath\s+['\"]com\.android\.tools\.build:gradle:[^'\"]+['\"]", content)
-
+    match = re.search(
+        r"classpath\s+['\"]com\.android\.tools\.build:gradle:[^'\"]+['\"]",
+        content
+    )
     if not match:
-        raise SystemExit("ERROR: Could not locate Android Gradle plugin declaration.")
+        raise SystemExit("Android Gradle plugin declaration not found")
 
     content = (
         content[:match.end()]
@@ -118,31 +89,42 @@ if kotlin_classpath not in content:
 
 root_build.write_text(content)
 
-# Add llama dependency to the Android app.
+# Add Kotlin support and llama dependency to the app.
 content = app_build.read_text()
+
+if "org.jetbrains.kotlin.android" not in content:
+    match = re.search(
+        r"apply plugin:\s*['\"]com\.android\.application['\"]",
+        content
+    )
+    if not match:
+        raise SystemExit("Android application plugin declaration not found")
+
+    content = (
+        content[:match.end()]
+        + "\napply plugin: 'org.jetbrains.kotlin.android'"
+        + content[match.end():]
+    )
 
 if "implementation project(':llama')" not in content:
     match = re.search(r"dependencies\s*\{", content)
-
     if not match:
-        raise SystemExit("ERROR: App dependencies block not found.")
+        raise SystemExit("App dependencies block not found")
 
-    insert_at = match.end()
     content = (
-        content[:insert_at]
+        content[:match.end()]
         + "\n    implementation project(':llama')\n"
-        + content[insert_at:]
+        + content[match.end():]
     )
 
 app_build.write_text(content)
 
-# llama.cpp Android library requires API 33 or newer.
+# llama.cpp requires Android API 33 or newer.
 content = variables.read_text()
-
 match = re.search(r"minSdkVersion\s*=\s*\d+", content)
 
 if not match:
-    raise SystemExit("ERROR: minSdkVersion not found.")
+    raise SystemExit("minSdkVersion not found")
 
 content = (
     content[:match.start()]
@@ -156,9 +138,7 @@ variables.write_text(content)
 module = android / module_path
 module.mkdir(parents=True, exist_ok=True)
 
-gradle_file = module / "build.gradle.kts"
-
-gradle_file.write_text(r'''
+(module / "build.gradle.kts").write_text(r'''
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
@@ -226,9 +206,340 @@ dependencies {
 }
 '''.strip() + "\n")
 
-print("Gradle integration configured.")
+# Add internet permission for the explicit model download.
+manifest_content = manifest.read_text()
+
+if "android.permission.INTERNET" not in manifest_content:
+    manifest_content = manifest_content.replace(
+        "<application",
+        '<uses-permission android:name="android.permission.INTERNET" />\n'
+        "<application",
+        1
+    )
+
+manifest.write_text(manifest_content)
+
+# Create the native Capacitor plugin.
+package_dir = android / "app/src/main/java/com/vinaykola/puchuuu"
+package_dir.mkdir(parents=True, exist_ok=True)
+
+plugin = r'''
+package com.vinaykola.puchuuu
+
+import com.arm.aichat.AiChat
+import com.arm.aichat.InferenceEngine
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+@CapacitorPlugin(name = "LocalLlm")
+class LocalLlmPlugin : Plugin() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val operationMutex = Mutex()
+
+    @Volatile
+    private var engine: InferenceEngine? = null
+
+    @Volatile
+    private var modelLoaded = false
+
+    private val modelFile: File
+        get() = File(context.filesDir, MODEL_FILENAME)
+
+    private fun getEngine(): InferenceEngine {
+        return engine ?: synchronized(this) {
+            engine ?: AiChat.getInferenceEngine(context.applicationContext)
+                .also { engine = it }
+        }
+    }
+
+    @PluginMethod
+    fun getStatus(call: PluginCall) {
+        val installed = modelFile.exists() &&
+            modelFile.length() > MIN_MODEL_BYTES
+
+        val result = JSObject()
+        result.put("installed", installed)
+        result.put("loaded", modelLoaded)
+        result.put("sizeBytes", if (installed) modelFile.length() else 0L)
+        call.resolve(result)
+    }
+
+    @PluginMethod
+    fun downloadModel(call: PluginCall) {
+        scope.launch {
+            try {
+                operationMutex.withLock {
+                    if (!modelFile.exists() ||
+                        modelFile.length() <= MIN_MODEL_BYTES
+                    ) {
+                        downloadModelFile()
+                    }
+                }
+
+                val result = JSObject()
+                result.put("sizeBytes", modelFile.length())
+                call.resolve(result)
+            } catch (error: Exception) {
+                call.reject(
+                    error.message ?: "Model download failed"
+                )
+            }
+        }
+    }
+
+    private suspend fun downloadModelFile() = withContext(Dispatchers.IO) {
+        val temporaryFile = File(
+            context.filesDir,
+            "$MODEL_FILENAME.part"
+        )
+
+        temporaryFile.delete()
+
+        val connection = URL(MODEL_URL).openConnection()
+            as HttpURLConnection
+
+        try {
+            connection.connectTimeout = 20000
+            connection.readTimeout = 300000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty(
+                "User-Agent",
+                "Puchuuu-Android"
+            )
+
+            connection.connect()
+
+            if (connection.responseCode !in 200..299) {
+                throw Exception(
+                    "Model server returned HTTP ${connection.responseCode}"
+                )
+            }
+
+            val totalBytes = connection.contentLengthLong
+            var downloadedBytes = 0L
+
+            connection.inputStream.buffered().use { input ->
+                temporaryFile.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(65536)
+                    var count: Int
+                    var lastUpdate = 0L
+
+                    while (input.read(buffer).also { count = it } != -1) {
+                        output.write(buffer, 0, count)
+                        downloadedBytes += count
+
+                        if (downloadedBytes - lastUpdate >= 1048576L) {
+                            lastUpdate = downloadedBytes
+
+                            val progress = JSObject()
+                            progress.put(
+                                "downloadedBytes",
+                                downloadedBytes
+                            )
+                            progress.put("totalBytes", totalBytes)
+
+                            notifyListeners(
+                                "downloadProgress",
+                                progress
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (downloadedBytes < MIN_MODEL_BYTES) {
+                throw Exception(
+                    "Downloaded file is too small to be a valid model"
+                )
+            }
+
+            if (!temporaryFile.renameTo(modelFile)) {
+                temporaryFile.copyTo(modelFile, overwrite = true)
+                temporaryFile.delete()
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    @PluginMethod
+    fun loadModel(call: PluginCall) {
+        scope.launch {
+            try {
+                operationMutex.withLock {
+                    if (!modelFile.exists() ||
+                        modelFile.length() <= MIN_MODEL_BYTES
+                    ) {
+                        throw Exception("Download the model first")
+                    }
+
+                    val inference = getEngine()
+
+                    val initialState = withTimeout(60000) {
+                        inference.state.first {
+                            it is InferenceEngine.State.Initialized ||
+                            it is InferenceEngine.State.Error
+                        }
+                    }
+
+                    if (initialState is InferenceEngine.State.Error) {
+                        throw initialState.exception
+                    }
+
+                    inference.loadModel(modelFile.absolutePath)
+
+                    inference.setSystemPrompt(
+                        "You are Puchuuu, a concise personal assistant. " +
+                        "Be accurate. If you do not know something, say so. " +
+                        "Use simple language and respond in the language " +
+                        "used by the user."
+                    )
+
+                    modelLoaded = true
+                }
+
+                val result = JSObject()
+                result.put("loaded", true)
+                call.resolve(result)
+            } catch (error: Exception) {
+                modelLoaded = false
+                call.reject(
+                    error.message ?: "Could not load the local model"
+                )
+            }
+        }
+    }
+
+    @PluginMethod
+    fun generate(call: PluginCall) {
+        val prompt = call.getString("prompt")?.trim().orEmpty()
+
+        if (prompt.isEmpty()) {
+            call.reject("Message cannot be empty")
+            return
+        }
+
+        scope.launch {
+            try {
+                operationMutex.withLock {
+                    if (!modelLoaded) {
+                        throw Exception(
+                            "Local model is not loaded. Open Model Manager and load it first."
+                        )
+                    }
+
+                    val inference = getEngine()
+
+                    val response = inference
+                        .sendUserPrompt(prompt, 256)
+                        .toList()
+                        .joinToString("")
+
+                    if (response.isBlank()) {
+                        throw Exception("The local model returned an empty response")
+                    }
+
+                    val result = JSObject()
+                    result.put("response", response.trim())
+                    call.resolve(result)
+                }
+            } catch (error: Exception) {
+                call.reject(
+                    error.message ?: "Local generation failed"
+                )
+            }
+        }
+    }
+
+    @PluginMethod
+    fun removeModel(call: PluginCall) {
+        scope.launch {
+            try {
+                operationMutex.withLock {
+                    if (modelLoaded) {
+                        engine?.cleanUp()
+                        modelLoaded = false
+                    }
+
+                    modelFile.delete()
+                    File(
+                        context.filesDir,
+                        "$MODEL_FILENAME.part"
+                    ).delete()
+                }
+
+                val result = JSObject()
+                result.put("removed", true)
+                call.resolve(result)
+            } catch (error: Exception) {
+                call.reject(
+                    error.message ?: "Could not remove the model"
+                )
+            }
+        }
+    }
+
+    override fun handleOnDestroy() {
+        scope.cancel()
+        engine?.destroy()
+        engine = null
+        modelLoaded = false
+        super.handleOnDestroy()
+    }
+
+    companion object {
+        private const val MODEL_FILENAME =
+            "puchuuu-qwen-0.5b-q4km.gguf"
+
+        private const val MIN_MODEL_BYTES =
+            100L * 1024L * 1024L
+
+        private const val MODEL_URL =
+            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true"
+    }
+}
+'''.strip() + "\n"
+
+(package_dir / "LocalLlmPlugin.kt").write_text(plugin)
+
+# Register the native plugin with Capacitor.
+main_activity = package_dir / "MainActivity.java"
+
+main_activity.write_text(r'''
+package com.vinaykola.puchuuu;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(LocalLlmPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+'''.strip() + "\n")
+
+print("Native LocalLlm plugin generated.")
+print("llama.cpp Gradle module registered.")
 PY
 
-echo "======================================"
-echo " llama.cpp Gradle integration prepared"
-echo "======================================"
+echo "Puchuuu native AI integration prepared."
