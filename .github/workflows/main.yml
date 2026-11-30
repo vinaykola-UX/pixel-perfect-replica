@@ -82,6 +82,9 @@ jobs:
       - name: Configure static CPU backend
         run: python3 scripts/fix-llama-backend.py
 
+      - name: Prepare native voice integration
+        run: python3 scripts/prepare-voice-android.py
+
       - name: Sync Android
         run: npx cap sync android
 
