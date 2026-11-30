@@ -21,6 +21,38 @@ import {
   removeLocalModel,
 } from "@/services/local-llm";
 
+interface PuchuuuVoicePlugin {
+  getStatus(): Promise<{
+    microphonePermission: string;
+    onDeviceRecognitionAvailable: boolean;
+    speechOutputReady: boolean;
+  }>;
+
+  startListening(): Promise<{ text: string }>;
+  stopListening(): Promise<void>;
+  speak(options: { text: string }): Promise<void>;
+  stopSpeaking(): Promise<void>;
+}
+
+function getVoicePlugin(): PuchuuuVoicePlugin | null {
+  if (typeof window === "undefined") return null;
+
+  const nativeWindow = window as Window & {
+    Capacitor?: {
+      isNativePlatform?: () => boolean;
+      Plugins?: {
+        PuchuuuVoice?: PuchuuuVoicePlugin;
+      };
+    };
+  };
+
+  if (!nativeWindow.Capacitor?.isNativePlatform?.()) {
+    return null;
+  }
+
+  return nativeWindow.Capacitor.Plugins?.PuchuuuVoice ?? null;
+}
+
 export function createRepository<T extends { id: string }>(): Repository<T> {
   const rows = new Map<string, T>();
 
@@ -90,15 +122,79 @@ export function createPrototypeServices() {
     },
   };
 
+  const voicePlugin = getVoicePlugin();
+
   const voice: VoiceInputProvider = {
-    connected: false,
-    start: () => unavailable("Voice integration not connected yet. No audio was recorded."),
-    stop: () => Promise.resolve(),
+    connected: voicePlugin !== null,
+
+    async start() {
+      try {
+        const plugin = getVoicePlugin();
+
+        if (!plugin) {
+          return {
+            ok: false,
+            reason: "Native voice is unavailable. Install the latest Puchuuu Android APK.",
+          };
+        }
+
+        const status = await plugin.getStatus();
+
+        if (!status.onDeviceRecognitionAvailable) {
+          return {
+            ok: false,
+            reason:
+              "On-device speech recognition is unavailable. " +
+              "Install an offline speech recognition language pack on your phone.",
+          };
+        }
+
+        const result = await plugin.startListening();
+        const transcript = result.text?.trim();
+
+        if (!transcript) {
+          return {
+            ok: false,
+            reason: "No speech was recognized. Please try again.",
+          };
+        }
+
+        return { ok: true, value: transcript };
+      } catch (error) {
+        return { ok: false, reason: errorMessage(error) };
+      }
+    },
+
+    async stop() {
+      try {
+        await getVoicePlugin()?.stopListening();
+      } catch {
+        // Recognition may already have ended.
+      }
+    },
   };
 
   const speech: SpeechOutputProvider = {
-    connected: false,
-    speak: () => unavailable("Speech output is not connected yet."),
+    connected: voicePlugin !== null,
+
+    async speak(text) {
+      try {
+        const plugin = getVoicePlugin();
+
+        if (!plugin) {
+          return {
+            ok: false,
+            reason: "Native speech output is unavailable.",
+          };
+        }
+
+        await plugin.speak({ text });
+
+        return { ok: true, value: undefined };
+      } catch (error) {
+        return { ok: false, reason: errorMessage(error) };
+      }
+    },
   };
 
   const android: AndroidActionProvider = {
