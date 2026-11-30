@@ -29,6 +29,11 @@ jobs:
         with:
           node-version: 24
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -42,7 +47,8 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          python3 -m pip install --upgrade pip
+          python -m pip install --upgrade pip
+          python -m pip install sentencepiece
 
       - name: Install project dependencies
         run: bun install --frozen-lockfile
@@ -81,16 +87,16 @@ jobs:
         run: bash scripts/prepare-llama-android.sh
 
       - name: Patch native model diagnostics
-        run: python3 scripts/patch-llama-diagnostics.py
+        run: python scripts/patch-llama-diagnostics.py
 
       - name: Configure static CPU backend
-        run: python3 scripts/fix-llama-backend.py
+        run: python scripts/fix-llama-backend.py
 
       - name: Prepare native voice integration
-        run: python3 scripts/prepare-voice-android.py
+        run: python scripts/prepare-voice-android.py
 
       - name: Prepare offline wake-word engine
-        run: python3 scripts/prepare-wakeword-android.py
+        run: python scripts/prepare-wakeword-android.py
 
       - name: Sync Android
         run: npx cap sync android
