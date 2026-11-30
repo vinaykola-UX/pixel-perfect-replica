@@ -43,7 +43,8 @@ export function createPrototypeServices() {
   const reminders: ReminderRepository = {
     ...createRepository<Reminder>(),
     persistent: false,
-    schedule: () => unavailable("Android notifications are not connected. No notification was scheduled."),
+    schedule: () =>
+      unavailable("Android notifications are not connected. No notification was scheduled."),
   };
 
   const ai: AIProvider = {
