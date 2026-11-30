@@ -43,10 +43,7 @@ export function createPrototypeServices() {
   const reminders: ReminderRepository = {
     ...createRepository<Reminder>(),
     persistent: false,
-    schedule: () =>
-      unavailable(
-        "Android notifications are not connected. No notification was scheduled.",
-      ),
+    schedule: () => unavailable("Android notifications are not connected. No notification was scheduled."),
   };
 
   const ai: AIProvider = {
@@ -84,10 +81,7 @@ export function createPrototypeServices() {
       } catch (error) {
         return {
           ok: false,
-          reason:
-            error instanceof Error
-              ? error.message
-              : "Local AI generation failed.",
+          reason: error instanceof Error ? error.message : "Local AI generation failed.",
         };
       }
     },
@@ -108,9 +102,7 @@ export function createPrototypeServices() {
   const android: AndroidActionProvider = {
     connected: false,
     execute: () =>
-      unavailable(
-        "Android integration not connected yet. No phone action was performed.",
-      ),
+      unavailable("Android integration not connected yet. No phone action was performed."),
   };
 
   const permissions: PermissionProvider = {
@@ -146,10 +138,7 @@ export function explicitMemoryContent(text: string): string | null {
   return match?.[1]?.trim() || null;
 }
 
-export function continuousListeningAllowed(
-  batteryPercent: number,
-  enabled: boolean,
-): boolean {
+export function continuousListeningAllowed(batteryPercent: number, enabled: boolean): boolean {
   return enabled && batteryPercent >= 20;
 }
 
@@ -161,11 +150,7 @@ export function reminderDate(date: string, time: string): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
-export function reminderFilter(
-  item: Reminder,
-  filter: string,
-  now: number,
-): boolean {
+export function reminderFilter(item: Reminder, filter: string, now: number): boolean {
   if (filter === "Completed") return item.completed;
   if (item.completed) return false;
 
