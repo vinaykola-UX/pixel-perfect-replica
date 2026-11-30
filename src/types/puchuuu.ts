@@ -10,27 +10,13 @@ export const categories = [
 
 export type Category = (typeof categories)[number];
 
-export type AssistantState =
-  | "Ready"
-  | "Listening"
-  | "Processing"
-  | "Offline"
-  | "Error";
+export type AssistantState = "Ready" | "Listening" | "Processing" | "Offline" | "Error";
 
 export type ActionStatus =
-  | "Proposed"
-  | "Awaiting confirmation"
-  | "Completed"
-  | "Failed"
-  | "Cancelled";
+  "Proposed" | "Awaiting confirmation" | "Completed" | "Failed" | "Cancelled";
 
 export type ModelStatus =
-  | "Not installed"
-  | "Download available"
-  | "Installed"
-  | "Loading"
-  | "Unavailable"
-  | "Error";
+  "Not installed" | "Download available" | "Installed" | "Loading" | "Unavailable" | "Error";
 
 export interface Memory {
   id: string;
@@ -89,9 +75,7 @@ export interface Preferences {
   voiceOutput: boolean;
 }
 
-export type Outcome<T> =
-  | { ok: true; value: T }
-  | { ok: false; reason: string };
+export type Outcome<T> = { ok: true; value: T } | { ok: false; reason: string };
 
 export interface Repository<T extends { id: string }> {
   list(): T[];
@@ -131,10 +115,7 @@ export interface AndroidActionProvider {
 }
 
 export interface PermissionProvider {
-  status(
-    permission: string,
-  ): "not-connected" | "granted" | "denied" | "not-requested";
-
+  status(permission: string): "not-connected" | "granted" | "denied" | "not-requested";
   request(permission: string): Promise<Outcome<boolean>>;
 }
 
