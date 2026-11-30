@@ -19,12 +19,7 @@ import { usePrototype } from "@/services/store";
 import { explicitMemoryContent, reminderFilter } from "@/services/prototype";
 import { OnboardingDialog } from "@/features/settings/onboarding";
 import { MemoryEditor } from "@/features/memories/memories";
-import {
-  SectionLink,
-  dateLabel,
-  Heading,
-  SessionNotice,
-} from "@/components/puchuuu/shared";
+import { SectionLink, dateLabel, Heading, SessionNotice } from "@/components/puchuuu/shared";
 import type { AssistantState } from "@/types/puchuuu";
 
 export function AssistantHUD({ onActivate }: { onActivate: () => void }) {
