@@ -76,6 +76,9 @@ jobs:
       - name: Prepare llama.cpp Android source
         run: bash scripts/prepare-llama-android.sh
 
+      - name: Patch native model diagnostics
+        run: python3 scripts/patch-llama-diagnostics.py
+
       - name: Sync Android
         run: npx cap sync android
 
