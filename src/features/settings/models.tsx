@@ -54,9 +54,7 @@ export function ModelsScreen() {
       const result = await getLocalLlmStatus();
       setStatus(result);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not check local model status.",
-      );
+      setError(err instanceof Error ? err.message : "Could not check local model status.");
     } finally {
       setChecking(false);
     }
@@ -73,9 +71,7 @@ export function ModelsScreen() {
 
       try {
         const listener = await listenToModelDownload((value) => {
-          if (active) {
-            setProgress(value);
-          }
+          if (active) setProgress(value);
         });
 
         if (active) {
@@ -84,7 +80,7 @@ export function ModelsScreen() {
           await listener.remove();
         }
       } catch {
-        // Download progress is optional; status refresh remains available.
+        // Download progress is optional.
       }
     };
 
@@ -154,16 +150,12 @@ export function ModelsScreen() {
 
   const formatBytes = (bytes: number) => {
     if (!bytes || bytes <= 0) return "Unknown";
-
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
   const percentage =
     progress.totalBytes > 0
-      ? Math.min(
-          100,
-          Math.round((progress.downloadedBytes / progress.totalBytes) * 100),
-        )
+      ? Math.min(100, Math.round((progress.downloadedBytes / progress.totalBytes) * 100))
       : 0;
 
   const installed = status?.installed ?? false;
@@ -172,10 +164,7 @@ export function ModelsScreen() {
 
   return (
     <div className="content">
-      <Heading
-        title="Local model"
-        description="A brain on your device. Not somewhere else."
-      />
+      <Heading title="Local model" description="A brain on your device. Not somewhere else." />
 
       <SessionNotice />
 
@@ -199,14 +188,14 @@ export function ModelsScreen() {
         <h2>A little intelligence, all yours.</h2>
 
         <p>
-          Puchuuu uses a local Android model through llama.cpp.
-          Model files stay inside the app's private storage.
+          Puchuuu uses a local Android model through llama.cpp. Model files stay inside the app's
+          private storage.
         </p>
 
         {!available && !checking && (
           <div className="notice" role="status">
-            The native Android plugin is unavailable. Open this screen
-            from the installed Puchuuu Android APK.
+            The native Android plugin is unavailable. Open this screen from the installed Puchuuu
+            Android APK.
           </div>
         )}
 
@@ -217,25 +206,14 @@ export function ModelsScreen() {
               disabled={!available || checking || busy}
               onClick={() => void download()}
             >
-              {downloading ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <Download />
-              )}
+              {downloading ? <LoaderCircle className="animate-spin" /> : <Download />}
               {downloading ? "Downloading..." : "Download model"}
             </Button>
           )}
 
           {installed && !loaded && (
-            <Button
-              disabled={busy || checking}
-              onClick={() => void load()}
-            >
-              {loading ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <Play />
-              )}
+            <Button disabled={busy || checking} onClick={() => void load()}>
+              {loading ? <LoaderCircle className="animate-spin" /> : <Play />}
               {loading ? "Loading..." : "Load model"}
             </Button>
           )}
@@ -256,11 +234,7 @@ export function ModelsScreen() {
               title="Remove downloaded model"
               aria-label="Remove model"
             >
-              {removing ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <Trash2 />
-              )}
+              {removing ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
             </Button>
           )}
 
@@ -291,8 +265,7 @@ export function ModelsScreen() {
             </div>
 
             <p className="text-xs text-muted-foreground mt-2">
-              {formatBytes(progress.downloadedBytes)} /{" "}
-              {formatBytes(progress.totalBytes)}
+              {formatBytes(progress.downloadedBytes)} / {formatBytes(progress.totalBytes)}
             </p>
           </div>
         )}
@@ -310,11 +283,7 @@ export function ModelsScreen() {
             <HardDrive className="size-4 text-muted-foreground" />
             Model size
           </strong>
-          <p>
-            {installed
-              ? formatBytes(status?.sizeBytes ?? 0)
-              : "No model installed."}
-          </p>
+          <p>{installed ? formatBytes(status?.sizeBytes ?? 0) : "No model installed."}</p>
         </div>
 
         <span className="text-xs text-muted-foreground">
@@ -336,9 +305,7 @@ export function ModelsScreen() {
           </p>
         </div>
 
-        <span className="prototype-tag">
-          {loaded ? "Ready" : "Inactive"}
-        </span>
+        <span className="prototype-tag">{loaded ? "Ready" : "Inactive"}</span>
       </div>
 
       <div className="settings-row">
@@ -352,10 +319,7 @@ export function ModelsScreen() {
 
       <div className="privacy-note">
         <ShieldCheck className="size-4 shrink-0" />
-        <span>
-          No hosted AI API. Model download requires internet;
-          inference is intended to run locally.
-        </span>
+        <span>No hosted AI API. Model download requires internet; inference is intended to run locally.</span>
       </div>
     </div>
   );
