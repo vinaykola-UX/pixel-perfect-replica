@@ -32,6 +32,50 @@ if [ "$ACTUAL_COMMIT" != "$LLAMA_COMMIT" ]; then
   exit 1
 fi
 
+echo "Patching llama.cpp initialization diagnostics"
+
+python3 - "$LLAMA_DIR" <<'PY'
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+
+source = (
+    root
+    / "examples/llama.android/lib/src/main/java/com/arm/aichat/internal/InferenceEngineImpl.kt"
+)
+
+if not source.exists():
+    raise SystemExit(f"Missing inference engine source: {source}")
+
+content = source.read_text()
+
+old = '''            } catch (e: Exception) {
+                Log.e(TAG, "Failed to load native library", e)
+                throw e
+            }'''
+
+new = '''            } catch (e: Throwable) {
+                val diagnostic = if (e is Exception) e else RuntimeException(
+                    "Native library initialization failed: ${e.javaClass.name}: ${e.message}",
+                    e
+                )
+                _state.value = InferenceEngine.State.Error(diagnostic)
+                Log.e(TAG, "Failed to load native library from $nativeLibDir", e)
+            }'''
+
+if new in content:
+    print("Initialization diagnostics already applied.")
+elif old in content:
+    source.write_text(content.replace(old, new, 1))
+    print("Initialization diagnostics successfully applied.")
+else:
+    raise SystemExit(
+        "Could not locate the expected initialization catch block. "
+        "The upstream source may have changed."
+    )
+PY
+
 test -f "$LLAMA_DIR/examples/llama.android/lib/src/main/cpp/CMakeLists.txt"
 test -f "$LLAMA_DIR/examples/llama.android/lib/src/main/cpp/ai_chat.cpp"
 
@@ -419,11 +463,34 @@ class LocalLlmPlugin : Plugin() {
                 val result = JSObject()
                 result.put("loaded", true)
                 call.resolve(result)
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 modelLoaded = false
-                call.reject(
-                    error.message ?: "Could not load the local model"
-                )
+
+                val engineState = try {
+                    engine?.state?.value?.javaClass?.simpleName
+                        ?: "Engine not created"
+                } catch (diagnosticError: Throwable) {
+                    "State unavailable: ${diagnosticError.javaClass.simpleName}: ${diagnosticError.message}"
+                }
+
+                val detail = buildString {
+                    append("Local model load failed: ")
+                    append(error.javaClass.simpleName)
+                    append(": ")
+                    append(error.message ?: "No error message")
+                    append(". Engine state: ")
+                    append(engineState)
+
+                    error.cause?.let {
+                        append(". Cause: ")
+                        append(it.javaClass.simpleName)
+                        append(": ")
+                        append(it.message ?: "No cause message")
+                    }
+                }
+
+                android.util.Log.e("PuchuuuLocalLlm", detail, error)
+                call.reject(detail)
             }
         }
     }
@@ -440,106 +507,4 @@ class LocalLlmPlugin : Plugin() {
         scope.launch {
             try {
                 operationMutex.withLock {
-                    if (!modelLoaded) {
-                        throw Exception(
-                            "Local model is not loaded. Open Model Manager and load it first."
-                        )
-                    }
-
-                    val inference = getEngine()
-
-                    val response = inference
-                        .sendUserPrompt(prompt, 256)
-                        .toList()
-                        .joinToString("")
-
-                    if (response.isBlank()) {
-                        throw Exception("The local model returned an empty response")
-                    }
-
-                    val result = JSObject()
-                    result.put("response", response.trim())
-                    call.resolve(result)
-                }
-            } catch (error: Exception) {
-                call.reject(
-                    error.message ?: "Local generation failed"
-                )
-            }
-        }
-    }
-
-    @PluginMethod
-    fun removeModel(call: PluginCall) {
-        scope.launch {
-            try {
-                operationMutex.withLock {
-                    if (modelLoaded) {
-                        engine?.cleanUp()
-                        modelLoaded = false
-                    }
-
-                    modelFile.delete()
-                    File(
-                        context.filesDir,
-                        "$MODEL_FILENAME.part"
-                    ).delete()
-                }
-
-                val result = JSObject()
-                result.put("removed", true)
-                call.resolve(result)
-            } catch (error: Exception) {
-                call.reject(
-                    error.message ?: "Could not remove the model"
-                )
-            }
-        }
-    }
-
-    override fun handleOnDestroy() {
-        scope.cancel()
-        engine?.destroy()
-        engine = null
-        modelLoaded = false
-        super.handleOnDestroy()
-    }
-
-    companion object {
-        private const val MODEL_FILENAME =
-            "puchuuu-qwen-0.5b-q4km.gguf"
-
-        private const val MIN_MODEL_BYTES =
-            100L * 1024L * 1024L
-
-        private const val MODEL_URL =
-            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true"
-    }
-}
-'''.strip() + "\n"
-
-(package_dir / "LocalLlmPlugin.kt").write_text(plugin)
-
-# Register the native plugin with Capacitor.
-main_activity = package_dir / "MainActivity.java"
-
-main_activity.write_text(r'''
-package com.vinaykola.puchuuu;
-
-import android.os.Bundle;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(LocalLlmPlugin.class);
-        super.onCreate(savedInstanceState);
-    }
-}
-'''.strip() + "\n")
-
-print("Native LocalLlm plugin generated.")
-print("llama.cpp Gradle module registered.")
-PY
-
-echo "Puchuuu native AI integration prepared."
+                   
