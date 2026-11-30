@@ -48,11 +48,15 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install click sentencepiece sherpa-onnx==1.13.5
+          python -m pip install \
+            click \
+            sentencepiece \
+            pypinyin \
+            sherpa-onnx==1.13.5
 
-      - name: Verify Sherpa CLI
+      - name: Verify Sherpa dependencies
         run: |
-          python -c "import click, sentencepiece, sherpa_onnx; print('Sherpa dependencies ready')"
+          python -c "import click, sentencepiece, pypinyin, sherpa_onnx; print('All Sherpa dependencies ready')"
           sherpa-onnx-cli --help
 
       - name: Install project dependencies
