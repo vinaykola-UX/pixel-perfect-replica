@@ -48,11 +48,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install \
-            click \
-            sentencepiece \
-            pypinyin \
-            sherpa-onnx==1.13.5
+          python -m pip install click sentencepiece pypinyin sherpa-onnx==1.13.5
 
       - name: Verify Sherpa dependencies
         run: |
@@ -92,48 +88,44 @@ jobs:
       - name: Add Android Platform
         run: npx cap add android
 
-      - name: Configure Maven mirrors
+      - name: Configure Maven mirror
         run: |
           python - <<'PY'
           from pathlib import Path
           import re
 
-          mirror_urls = [
-              "https://maven-central-asia.storage-download.googleapis.com/maven2/",
-              "https://maven-central.storage-download.googleapis.com/maven2/"
-          ]
+          path = Path("android/build.gradle")
 
-          files = [
-              Path("android/settings.gradle"),
-              Path("android/build.gradle")
-          ]
+          if not path.exists():
+              raise SystemExit("android/build.gradle not found")
 
-          for path in files:
-              if not path.exists():
-                  raise FileNotFoundError(f"Missing Gradle file: {path}")
+          content = path.read_text()
 
-              content = path.read_text()
+          mirror = "https://maven-central-asia.storage-download.googleapis.com/maven2/"
 
-              for url in mirror_urls:
-                  if url not in content:
-                      content, count = re.subn(
-                          r"repositories\s*\{",
-                          lambda match: (
-                              match.group(0)
-                              + "\n        maven { url '"
-                              + url
-                              + "' }"
-                          ),
-                          content
-                      )
+          if mirror not in content:
+              pattern = r"(repositories\s*\{)"
 
-                      if count == 0:
-                          raise RuntimeError(
-                              f"No repositories block found in {path}"
-                          )
+              content, count = re.subn(
+                  pattern,
+                  lambda match: (
+                      match.group(1)
+                      + "\n        maven { url '"
+                      + mirror
+                      + "' }"
+                  ),
+                  content,
+                  count=1
+              )
+
+              if count == 0:
+                  raise SystemExit(
+                      "No repositories block found in android/build.gradle"
+                  )
 
               path.write_text(content)
-              print(f"Configured Maven mirrors: {path}")
+
+          print("Maven Central Asia mirror configured.")
 
           PY
 
@@ -155,9 +147,9 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
-      - name: Verify Gradle repositories
+      - name: Verify Maven configuration
         run: |
-          grep -R "maven-central" android/settings.gradle android/build.gradle
+          grep -n "maven-central-asia" android/build.gradle
 
       - name: Build Debug APK
         working-directory: android
