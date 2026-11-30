@@ -45,8 +45,8 @@ export function AssistantHUD({ onActivate }: { onActivate: () => void }) {
         variant="voice"
         size="free"
         onClick={onActivate}
-        aria-label="Voice input"
-        title="Voice input — not connected"
+        aria-label="Talk to Puchuuu"
+        title="Talk to Puchuuu"
       >
         <span className="hud-wave" aria-hidden="true">
           {Array.from({ length: 13 }, (_, i) => (
@@ -160,41 +160,38 @@ export function AssistantScreen() {
     };
   }, []);
 
-  const voice = async () => {
-    const result = await services.voice.start();
-
-    if (!result.ok) {
-      setNotice(result.reason);
-    }
-  };
-
-  const send = async () => {
-    const input = text.trim();
+  const send = async (overrideInput?: string, speakResponse = false) => {
+    const input = (overrideInput ?? text).trim();
 
     if (!input || state === "Processing") return;
 
-    setText("");
+    if (overrideInput === undefined) {
+      setText("");
+    }
+
     addMessage("user", input);
 
     const memory = explicitMemoryContent(input);
 
     if (memory) {
       const logId = log(
-        "Save a memory from text",
+        "Save a memory from voice or text",
         "Awaiting confirmation",
         "Waiting for an explicit session-only save.",
       );
 
       setProposed({ content: memory, logId });
+      setState("Ready");
       return;
     }
 
     if (/^(remember this|save this|keep this in memory)\b/i.test(input)) {
       addMessage(
         "system",
-        "What would you like to remember? Type “remember this” followed by the information, then review the session-only save.",
+        "What would you like to remember? Say or type “remember this” followed by the information, then review the session-only save.",
       );
 
+      setState("Ready");
       return;
     }
 
@@ -214,6 +211,7 @@ export function AssistantScreen() {
         `Form of address updated for this session${name[2] ? " temporarily" : ""}. Permanent preference storage is not connected.`,
       );
 
+      setState("Ready");
       return;
     }
 
@@ -229,6 +227,17 @@ export function AssistantScreen() {
       }
 
       addMessage("assistant", result.value);
+
+      if (speakResponse) {
+        const spoken = await services.speech.speak(result.value);
+
+        if (!spoken.ok) {
+          setNotice(
+            `Response generated successfully, but speech output failed: ${spoken.reason}`,
+          );
+        }
+      }
+
       setState("Ready");
     } catch (error) {
       const reason =
@@ -237,6 +246,23 @@ export function AssistantScreen() {
       addMessage("system", reason);
       setState("Error");
     }
+  };
+
+  const voice = async () => {
+    if (state === "Listening" || state === "Processing") return;
+
+    setNotice("");
+    setState("Listening");
+
+    const result = await services.voice.start();
+
+    if (!result.ok) {
+      setNotice(result.reason);
+      setState("Ready");
+      return;
+    }
+
+    await send(result.value, true);
   };
 
   const recent = memories.slice(-2).reverse();
@@ -282,16 +308,24 @@ export function AssistantScreen() {
         </div>
 
         <h2>
-          {visibleState === "Error"
-            ? "Something went wrong."
-            : visibleState === "Processing"
+          {state === "Listening"
+            ? "I'm listening..."
+            : state === "Processing"
               ? "Thinking..."
-              : visibleState === "Offline"
-                ? "Your space, even offline."
-                : "Ready when you are."}
+              : visibleState === "Error"
+                ? "Something went wrong."
+                : visibleState === "Offline"
+                  ? "Your space, even offline."
+                  : "Ready when you are."}
         </h2>
 
-        <p className="stage-subtitle">Your local assistant is ready for text conversations.</p>
+        <p className="stage-subtitle">
+          {state === "Listening"
+            ? "Speak clearly. Puchuuu is listening for your command."
+            : state === "Processing"
+              ? "Your local AI is preparing a response."
+              : "Tap the microphone to talk, or type a message."}
+        </p>
 
         {state === "Error" && (
           <Button variant="ghost" className="mt-2" onClick={() => setState("Ready")}>
@@ -336,11 +370,12 @@ export function AssistantScreen() {
           variant="ghost"
           size="icon"
           aria-label="Voice input from composer"
-          title="Voice input — not connected"
+          title="Talk to Puchuuu"
           onClick={() => {
             void voice();
           }}
           type="button"
+          disabled={state === "Listening" || state === "Processing"}
         >
           <AudioLines className="text-muted-foreground" />
         </Button>
@@ -348,7 +383,7 @@ export function AssistantScreen() {
         <Button
           size="icon"
           type="submit"
-          disabled={!text.trim() || state === "Processing"}
+          disabled={!text.trim() || state === "Processing" || state === "Listening"}
           aria-label="Send message"
           title="Send message"
         >
