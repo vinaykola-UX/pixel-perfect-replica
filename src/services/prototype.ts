@@ -17,6 +17,8 @@ import {
   isLocalLlmAvailable,
   getLocalLlmStatus,
   generateLocalResponse,
+  downloadLocalModel,
+  removeLocalModel,
 } from "@/services/local-llm";
 
 export function createRepository<T extends { id: string }>(): Repository<T> {
@@ -32,6 +34,10 @@ export function createRepository<T extends { id: string }>(): Repository<T> {
 
 function unavailable<T>(reason: string): Promise<Outcome<T>> {
   return Promise.resolve({ ok: false, reason });
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "An unexpected error occurred.";
 }
 
 export function createPrototypeServices() {
@@ -55,7 +61,7 @@ export function createPrototypeServices() {
         if (!isLocalLlmAvailable()) {
           return {
             ok: false,
-            reason: "Puchuuu's native AI plugin is unavailable. Install the latest Android APK.",
+            reason: "Local AI plugin is unavailable. Install the Android APK.",
           };
         }
 
@@ -64,14 +70,14 @@ export function createPrototypeServices() {
         if (!status.installed) {
           return {
             ok: false,
-            reason: "No local model is installed. Open Model Manager to download it.",
+            reason: "No model installed. Open Model Manager to download it.",
           };
         }
 
         if (!status.loaded) {
           return {
             ok: false,
-            reason: "The local model is installed but not loaded. Load it in Model Manager.",
+            reason: "The model is not loaded. Load it in Model Manager first.",
           };
         }
 
@@ -79,17 +85,15 @@ export function createPrototypeServices() {
 
         return { ok: true, value: response };
       } catch (error) {
-        return {
-          ok: false,
-          reason: error instanceof Error ? error.message : "Local AI generation failed.",
-        };
+        return { ok: false, reason: errorMessage(error) };
       }
     },
   };
 
   const voice: VoiceInputProvider = {
     connected: false,
-    start: () => unavailable("Voice integration not connected yet. No audio was recorded."),
+    start: () =>
+      unavailable("Voice integration not connected yet. No audio was recorded."),
     stop: () => Promise.resolve(),
   };
 
@@ -113,8 +117,40 @@ export function createPrototypeServices() {
   const model: ModelManager = {
     status: "Not installed",
     sizeBytes: null,
-    install: () => unavailable("Use Model Manager to install the local model."),
-    remove: () => unavailable("Model removal is not connected yet."),
+
+    install: async () => {
+      try {
+        if (!isLocalLlmAvailable()) {
+          return {
+            ok: false,
+            reason: "Open Puchuuu using its Android APK to install the model.",
+          };
+        }
+
+        const sizeBytes = await downloadLocalModel();
+
+        return { ok: true, value: undefined };
+      } catch (error) {
+        return { ok: false, reason: errorMessage(error) };
+      }
+    },
+
+    remove: async () => {
+      try {
+        if (!isLocalLlmAvailable()) {
+          return {
+            ok: false,
+            reason: "The Android local AI plugin is unavailable.",
+          };
+        }
+
+        await removeLocalModel();
+
+        return { ok: true, value: undefined };
+      } catch (error) {
+        return { ok: false, reason: errorMessage(error) };
+      }
+    },
   };
 
   return {
