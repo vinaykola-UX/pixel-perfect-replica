@@ -40,9 +40,7 @@ function getPlugin(): LocalLlmPlugin {
   const plugin = window.Capacitor?.Plugins?.LocalLlm;
 
   if (!plugin) {
-    throw new Error(
-      "Local AI plugin is unavailable. Install the latest Android APK.",
-    );
+    throw new Error("Local AI plugin is unavailable. Install the latest Android APK.");
   }
 
   return plugin;
@@ -51,10 +49,7 @@ function getPlugin(): LocalLlmPlugin {
 export function isLocalLlmAvailable(): boolean {
   if (typeof window === "undefined") return false;
 
-  return Boolean(
-    window.Capacitor?.isNativePlatform?.() &&
-      window.Capacitor?.Plugins?.LocalLlm,
-  );
+  return Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.LocalLlm);
 }
 
 export async function getLocalLlmStatus(): Promise<LocalLlmStatus> {
@@ -74,9 +69,7 @@ export async function loadLocalModel(): Promise<void> {
   }
 }
 
-export async function generateLocalResponse(
-  prompt: string,
-): Promise<string> {
+export async function generateLocalResponse(prompt: string): Promise<string> {
   const result = await getPlugin().generate({ prompt });
   const response = result.response?.trim();
 
@@ -95,8 +88,6 @@ export async function removeLocalModel(): Promise<void> {
   }
 }
 
-export async function listenToModelDownload(
-  callback: (progress: DownloadProgress) => void,
-) {
+export async function listenToModelDownload(callback: (progress: DownloadProgress) => void) {
   return getPlugin().addListener("downloadProgress", callback);
 }
