@@ -43,10 +43,7 @@ export function createPrototypeServices() {
   const reminders: ReminderRepository = {
     ...createRepository<Reminder>(),
     persistent: false,
-    schedule: () =>
-      unavailable(
-        "Android notifications are not connected. No notification was scheduled.",
-      ),
+    schedule: () => unavailable("Android notifications are not connected. No notification was scheduled."),
   };
 
   const ai: AIProvider = {
@@ -57,8 +54,7 @@ export function createPrototypeServices() {
         if (!isLocalLlmAvailable()) {
           return {
             ok: false,
-            reason:
-              "Puchuuu's native AI plugin is unavailable. Install the latest Android APK.",
+            reason: "Puchuuu's native AI plugin is unavailable. Install the latest Android APK.",
           };
         }
 
