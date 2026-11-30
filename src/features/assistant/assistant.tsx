@@ -19,12 +19,7 @@ import { usePrototype } from "@/services/store";
 import { explicitMemoryContent, reminderFilter } from "@/services/prototype";
 import { OnboardingDialog } from "@/features/settings/onboarding";
 import { MemoryEditor } from "@/features/memories/memories";
-import {
-  SectionLink,
-  dateLabel,
-  Heading,
-  SessionNotice,
-} from "@/components/puchuuu/shared";
+import { SectionLink, dateLabel, Heading, SessionNotice } from "@/components/puchuuu/shared";
 import type { AssistantState } from "@/types/puchuuu";
 
 export function AssistantHUD({ onActivate }: { onActivate: () => void }) {
@@ -114,18 +109,15 @@ export function QuickActions({ extended = false }: { extended?: boolean }) {
 export function QuickActionsScreen() {
   return (
     <div className="content">
-      <Heading
-        title="Quick actions"
-        description="Your phone, a little more within reach."
-      />
+      <Heading title="Quick actions" description="Your phone, a little more within reach." />
 
       <SessionNotice />
 
       <QuickActions extended />
 
       <p className="notice">
-        These controls are integration placeholders. No app will open,
-        timer start, or message be sent.
+        These controls are integration placeholders. No app will open, timer start, or message be
+        sent.
       </p>
     </div>
   );
@@ -176,15 +168,12 @@ export function AssistantScreen() {
     }
   };
 
-  // LOCAL AI CHAT GENERATION
   const send = async () => {
     const input = text.trim();
 
     if (!input || state === "Processing") return;
 
     setText("");
-
-    // Display user's message immediately.
     addMessage("user", input);
 
     const memory = explicitMemoryContent(input);
@@ -231,7 +220,6 @@ export function AssistantScreen() {
     setState("Processing");
 
     try {
-      // Call the actual on-device LLM.
       const result = await services.ai.generate(input);
 
       if (!result.ok) {
@@ -240,17 +228,11 @@ export function AssistantScreen() {
         return;
       }
 
-      // IMPORTANT:
-      // Display the generated local model response.
       addMessage("assistant", result.value);
-
-      // Return assistant to Ready after successful generation.
       setState("Ready");
     } catch (error) {
       const reason =
-        error instanceof Error
-          ? error.message
-          : "An unexpected local AI error occurred.";
+        error instanceof Error ? error.message : "An unexpected local AI error occurred.";
 
       addMessage("system", reason);
       setState("Error");
@@ -309,16 +291,10 @@ export function AssistantScreen() {
                 : "Ready when you are."}
         </h2>
 
-        <p className="stage-subtitle">
-          Your local assistant is ready for text conversations.
-        </p>
+        <p className="stage-subtitle">Your local assistant is ready for text conversations.</p>
 
         {state === "Error" && (
-          <Button
-            variant="ghost"
-            className="mt-2"
-            onClick={() => setState("Ready")}
-          >
+          <Button variant="ghost" className="mt-2" onClick={() => setState("Ready")}>
             <RotateCcw />
             Reset assistant state
           </Button>
@@ -330,11 +306,7 @@ export function AssistantScreen() {
           {messages.map((m) => (
             <div className="message" data-role={m.role} key={m.id}>
               <div className="message-label">
-                {m.role === "user"
-                  ? "You"
-                  : m.role === "assistant"
-                    ? "PUCHUUU"
-                    : "System status"}
+                {m.role === "user" ? "You" : m.role === "assistant" ? "PUCHUUU" : "System status"}
               </div>
 
               {m.content}
