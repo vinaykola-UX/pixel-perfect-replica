@@ -73,6 +73,9 @@ jobs:
       - name: Add Android Platform
         run: npx cap add android
 
+      - name: Prepare llama.cpp Android source
+        run: bash scripts/prepare-llama-android.sh
+
       - name: Sync Android
         run: npx cap sync android
 
