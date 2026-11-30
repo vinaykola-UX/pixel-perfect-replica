@@ -40,7 +40,11 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
-      - name: Install dependencies
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+
+      - name: Install project dependencies
         run: bun install --frozen-lockfile
 
       - name: Lint
@@ -84,6 +88,9 @@ jobs:
 
       - name: Prepare native voice integration
         run: python3 scripts/prepare-voice-android.py
+
+      - name: Prepare offline wake-word engine
+        run: python3 scripts/prepare-wakeword-android.py
 
       - name: Sync Android
         run: npx cap sync android
