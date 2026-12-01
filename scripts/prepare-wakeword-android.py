@@ -332,7 +332,7 @@ class PuchuuuWakeWordService : Service() {
             )
         }
     }
-'''
+
     private fun copyModelAsset(
         name: String,
         destination: File
@@ -345,8 +345,7 @@ class PuchuuuWakeWordService : Service() {
             }
         }
     }
-
-    private fun getModelDirectory(): File {
+      private fun getModelDirectory(): File {
 
         val dir = File(filesDir, MODEL_DIR)
 
@@ -372,7 +371,10 @@ class PuchuuuWakeWordService : Service() {
     private fun listen() {
 
         var spotter: KeywordSpotter? = null
-        var stream: com.k2fsa.sherpa.onnx.OnlineStream? = null
+
+        var stream:
+            com.k2fsa.sherpa.onnx.OnlineStream? = null
+
         var recorder: AudioRecord? = null
 
         try {
@@ -438,6 +440,7 @@ class PuchuuuWakeWordService : Service() {
             }
 
             audioRecord = recorder
+
             recorder.startRecording()
 
             Log.i(TAG, "JARVIS wake-word detection started")
@@ -485,6 +488,9 @@ class PuchuuuWakeWordService : Service() {
                             )
                         }
                     }
+                } else if (count < 0) {
+                    Log.e(TAG, "AudioRecord read failed: $count")
+                    break
                 }
             }
 
