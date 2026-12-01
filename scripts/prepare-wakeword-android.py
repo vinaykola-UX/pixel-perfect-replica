@@ -332,7 +332,7 @@ class PuchuuuWakeWordService : Service() {
             )
         }
     }
-
+'''
     private fun copyModelAsset(
         name: String,
         destination: File
@@ -372,10 +372,7 @@ class PuchuuuWakeWordService : Service() {
     private fun listen() {
 
         var spotter: KeywordSpotter? = null
-
-        var stream:
-            com.k2fsa.sherpa.onnx.OnlineStream? = null
-
+        var stream: com.k2fsa.sherpa.onnx.OnlineStream? = null
         var recorder: AudioRecord? = null
 
         try {
@@ -441,7 +438,6 @@ class PuchuuuWakeWordService : Service() {
             }
 
             audioRecord = recorder
-
             recorder.startRecording()
 
             Log.i(TAG, "JARVIS wake-word detection started")
@@ -731,8 +727,6 @@ class PuchuuuWakeWordPlugin : Plugin() {
     }
 }
 '''
-
-
 def write_native_files():
 
     JAVA_DIR.mkdir(parents=True, exist_ok=True)
@@ -787,4 +781,18 @@ def main():
 
     if not MANIFEST.exists():
         raise SystemExit(
-            "AndroidManifest.xml
+            "AndroidManifest.xml is missing. Run prepare-voice-android.py first."
+        )
+
+    run_model_preparation()
+    add_jitpack_and_dependency()
+    patch_manifest()
+    write_native_files()
+
+    print("====================================")
+    print("JARVIS WAKE-WORD SETUP COMPLETED")
+    print("====================================")
+
+
+if __name__ == "__main__":
+    main()
