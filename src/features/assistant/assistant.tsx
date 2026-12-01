@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AudioLines,
   ArrowUp,
@@ -12,33 +12,65 @@ import {
   RotateCcw,
   WifiOff,
 } from "lucide-react";
+
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
 import { usePrototype } from "@/services/store";
-import { explicitMemoryContent, reminderFilter } from "@/services/prototype";
+
+import {
+  explicitMemoryContent,
+  reminderFilter,
+} from "@/services/prototype";
+
+import {
+  listenToWakeWord,
+} from "@/services/native-voice";
+
 import { OnboardingDialog } from "@/features/settings/onboarding";
 import { MemoryEditor } from "@/features/memories/memories";
-import { SectionLink, dateLabel, Heading, SessionNotice } from "@/components/puchuuu/shared";
+
+import {
+  SectionLink,
+  dateLabel,
+  Heading,
+  SessionNotice,
+} from "@/components/puchuuu/shared";
+
 import type { AssistantState } from "@/types/puchuuu";
 
-export function AssistantHUD({ onActivate }: { onActivate: () => void }) {
+export function AssistantHUD({
+  onActivate,
+}: {
+  onActivate: () => void;
+}) {
   return (
     <div className="assistant-hud">
-      <svg className="hud-art" viewBox="0 0 280 280" aria-hidden="true">
+      <svg
+        className="hud-art"
+        viewBox="0 0 280 280"
+        aria-hidden="true"
+      >
         <circle className="hud-faint" cx="140" cy="140" r="136" />
         <circle className="hud-ring" cx="140" cy="140" r="126" />
         <circle className="hud-ticks" cx="140" cy="140" r="118" />
         <circle className="hud-faint" cx="140" cy="140" r="102" />
+
         <g className="hud-orbit">
           <path
             className="hud-accent"
             d="M 23 94 A 126 126 0 0 1 70 35 M 205 248 A 126 126 0 0 0 260 179"
           />
+
           <circle cx="27" cy="85" r="3" fill="currentColor" />
           <circle cx="250" cy="202" r="2" fill="currentColor" />
         </g>
-        <path className="hud-ring" d="M140 0v10M140 270v10M0 140h10M270 140h10" />
+
+        <path
+          className="hud-ring"
+          d="M140 0v10M140 270v10M0 140h10M270 140h10"
+        />
       </svg>
 
       <Button
@@ -59,13 +91,33 @@ export function AssistantHUD({ onActivate }: { onActivate: () => void }) {
 }
 
 const quickActions = [
-  { title: "Set a reminder", icon: Bell, action: "Create a native reminder" },
-  { title: "Start a timer", icon: Timer, action: "Start a native timer" },
-  { title: "Send a message", icon: MessageSquare, action: "Prepare a phone message" },
-  { title: "Open an app", icon: Smartphone, action: "Open an Android app" },
+  {
+    title: "Set a reminder",
+    icon: Bell,
+    action: "Create a native reminder",
+  },
+  {
+    title: "Start a timer",
+    icon: Timer,
+    action: "Start a native timer",
+  },
+  {
+    title: "Send a message",
+    icon: MessageSquare,
+    action: "Prepare a phone message",
+  },
+  {
+    title: "Open an app",
+    icon: Smartphone,
+    action: "Open an Android app",
+  },
 ];
 
-export function QuickActions({ extended = false }: { extended?: boolean }) {
+export function QuickActions({
+  extended = false,
+}: {
+  extended?: boolean;
+}) {
   const { services, setNotice, log } = usePrototype();
 
   const execute = async (action: string) => {
@@ -109,15 +161,18 @@ export function QuickActions({ extended = false }: { extended?: boolean }) {
 export function QuickActionsScreen() {
   return (
     <div className="content">
-      <Heading title="Quick actions" description="Your phone, a little more within reach." />
+      <Heading
+        title="Quick actions"
+        description="Your phone, a little more within reach."
+      />
 
       <SessionNotice />
 
       <QuickActions extended />
 
       <p className="notice">
-        These controls are integration placeholders. No app will open, timer start, or message be
-        sent.
+        These controls are integration placeholders. No app will open,
+        timer start, or message be sent.
       </p>
     </div>
   );
@@ -146,6 +201,13 @@ export function AssistantScreen() {
     logId: string;
   } | null>(null);
 
+  // Keep the latest voice handler available to native wake-word events.
+  const voiceHandlerRef = useRef<(() => Promise<void>) | null>(null);
+
+  const wakeListenerCleanupRef =
+    useRef<(() => Promise<void>) | null>(null);
+
+  // Network status.
   useEffect(() => {
     const update = () => setOffline(!navigator.onLine);
 
@@ -160,7 +222,11 @@ export function AssistantScreen() {
     };
   }, []);
 
-  const send = async (overrideInput?: string, speakResponse = false) => {
+  // Send text to the existing local AI provider.
+  const send = async (
+    overrideInput?: string,
+    speakResponse = false,
+  ) => {
     const input = (overrideInput ?? text).trim();
 
     if (!input || state === "Processing") return;
@@ -180,12 +246,18 @@ export function AssistantScreen() {
         "Waiting for an explicit session-only save.",
       );
 
-      setProposed({ content: memory, logId });
+      setProposed({
+        content: memory,
+        logId,
+      });
+
       setState("Ready");
       return;
     }
 
-    if (/^(remember this|save this|keep this in memory)\b/i.test(input)) {
+    if (
+      /^(remember this|save this|keep this in memory)\b/i.test(input)
+    ) {
       addMessage(
         "system",
         "What would you like to remember? Say or type “remember this” followed by the information, then review the session-only save.",
@@ -195,15 +267,23 @@ export function AssistantScreen() {
       return;
     }
 
-    const name = input.match(/^call me\s+(.+?)(\s+today)?[.!]?$/i);
+    const name = input.match(
+      /^call me\s+(.+?)(\s+today)?[.!]?$/i,
+    );
 
     if (name?.[1]) {
       const address = name[1].trim();
 
       if (name[2]) {
-        setPreferences((v) => ({ ...v, temporaryName: address }));
+        setPreferences((v) => ({
+          ...v,
+          temporaryName: address,
+        }));
       } else {
-        setPreferences((v) => ({ ...v, name: address }));
+        setPreferences((v) => ({
+          ...v,
+          name: address,
+        }));
       }
 
       addMessage(
@@ -228,46 +308,139 @@ export function AssistantScreen() {
 
       addMessage("assistant", result.value);
 
+      // Speak the response when triggered by voice.
       if (speakResponse) {
-        const spoken = await services.speech.speak(result.value);
+        const spoken = await services.speech.speak(
+          result.value,
+        );
 
         if (!spoken.ok) {
-          setNotice(`Response generated successfully, but speech output failed: ${spoken.reason}`);
+          setNotice(
+            `Response generated successfully, but speech output failed: ${spoken.reason}`,
+          );
         }
       }
 
       setState("Ready");
     } catch (error) {
       const reason =
-        error instanceof Error ? error.message : "An unexpected local AI error occurred.";
+        error instanceof Error
+          ? error.message
+          : "An unexpected local AI error occurred.";
 
       addMessage("system", reason);
       setState("Error");
     }
   };
 
+  // Existing push-to-talk functionality.
   const voice = async () => {
-    if (state === "Listening" || state === "Processing") return;
+    if (
+      state === "Listening" ||
+      state === "Processing"
+    ) {
+      return;
+    }
 
     setNotice("");
     setState("Listening");
 
-    const result = await services.voice.start();
+    try {
+      const result = await services.voice.start();
 
-    if (!result.ok) {
-      setNotice(result.reason);
+      if (!result.ok) {
+        setNotice(result.reason);
+        setState("Ready");
+        return;
+      }
+
+      await send(result.value, true);
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Voice recognition failed.",
+      );
+
       setState("Ready");
-      return;
     }
-
-    await send(result.value, true);
   };
+
+  // Keep the current voice function available to the native listener.
+  useEffect(() => {
+    voiceHandlerRef.current = voice;
+
+    return () => {
+      voiceHandlerRef.current = null;
+    };
+  });
+
+  // Connect native wake-word events.
+  useEffect(() => {
+    let mounted = true;
+
+    const connectWakeWord = async () => {
+      try {
+        const cleanup = await listenToWakeWord(
+          () => {
+            if (!mounted) return;
+
+            setNotice("Puchuuu detected. Listening for your command.");
+
+            const handler = voiceHandlerRef.current;
+
+            if (handler) {
+              void handler();
+            }
+          },
+
+          (message) => {
+            if (mounted) {
+              setNotice(message);
+            }
+          },
+        );
+
+        if (mounted) {
+          wakeListenerCleanupRef.current = cleanup;
+        } else {
+          await cleanup();
+        }
+      } catch (error) {
+        if (mounted) {
+          setNotice(
+            error instanceof Error
+              ? error.message
+              : "Could not connect the wake-word listener.",
+          );
+        }
+      }
+    };
+
+    void connectWakeWord();
+
+    return () => {
+      mounted = false;
+
+      const cleanup = wakeListenerCleanupRef.current;
+
+      wakeListenerCleanupRef.current = null;
+
+      if (cleanup) {
+        void cleanup();
+      }
+    };
+  }, [setNotice]);
 
   const recent = memories.slice(-2).reverse();
 
   const upcoming = reminders
-    .filter((r) => reminderFilter(r, "Upcoming", Date.now()))
-    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
+    .filter((r) =>
+      reminderFilter(r, "Upcoming", Date.now()),
+    )
+    .sort((a, b) =>
+      a.scheduledAt.localeCompare(b.scheduledAt),
+    )
     .slice(0, 2);
 
   const visibleState = offline ? "Offline" : state;
@@ -282,17 +455,24 @@ export function AssistantScreen() {
               : "Good to have you here."}
           </h1>
 
-          <p>A quiet space for your day, and what matters to you.</p>
+          <p>
+            A quiet space for your day, and what matters to you.
+          </p>
         </div>
 
         <span className="eyebrow text-right">
           YOUR PERSONAL COMPANION
           <br />
-          <span className="text-subtle">LOCAL AI ASSISTANT</span>
+          <span className="text-subtle">
+            LOCAL AI ASSISTANT
+          </span>
         </span>
       </div>
 
-      <section className="home-stage" aria-label="Assistant voice control">
+      <section
+        className="home-stage"
+        aria-label="Assistant voice control"
+      >
         <AssistantHUD
           onActivate={() => {
             void voice();
@@ -302,7 +482,9 @@ export function AssistantScreen() {
         <div className="ready-label">
           <span className="status-dot" />
           {visibleState}
-          <span className="text-subtle"> / ON-DEVICE AI</span>
+          <span className="text-subtle">
+            {" "} / ON-DEVICE AI
+          </span>
         </div>
 
         <h2>
@@ -326,7 +508,11 @@ export function AssistantScreen() {
         </p>
 
         {state === "Error" && (
-          <Button variant="ghost" className="mt-2" onClick={() => setState("Ready")}>
+          <Button
+            variant="ghost"
+            className="mt-2"
+            onClick={() => setState("Ready")}
+          >
             <RotateCcw />
             Reset assistant state
           </Button>
@@ -336,9 +522,17 @@ export function AssistantScreen() {
       {messages.length > 0 && (
         <div className="message-list" aria-live="polite">
           {messages.map((m) => (
-            <div className="message" data-role={m.role} key={m.id}>
+            <div
+              className="message"
+              data-role={m.role}
+              key={m.id}
+            >
               <div className="message-label">
-                {m.role === "user" ? "You" : m.role === "assistant" ? "PUCHUUU" : "System status"}
+                {m.role === "user"
+                  ? "You"
+                  : m.role === "assistant"
+                    ? "PUCHUUU"
+                    : "System status"}
               </div>
 
               {m.content}
@@ -373,7 +567,10 @@ export function AssistantScreen() {
             void voice();
           }}
           type="button"
-          disabled={state === "Listening" || state === "Processing"}
+          disabled={
+            state === "Listening" ||
+            state === "Processing"
+          }
         >
           <AudioLines className="text-muted-foreground" />
         </Button>
@@ -381,7 +578,11 @@ export function AssistantScreen() {
         <Button
           size="icon"
           type="submit"
-          disabled={!text.trim() || state === "Processing" || state === "Listening"}
+          disabled={
+            !text.trim() ||
+            state === "Processing" ||
+            state === "Listening"
+          }
           aria-label="Send message"
           title="Send message"
         >
@@ -395,13 +596,17 @@ export function AssistantScreen() {
           Nothing sent to the cloud.
         </span>
 
-        <span>Private · On-device generation</span>
+        <span>
+          Private · On-device generation
+        </span>
       </div>
 
       <section className="home-section">
         <div className="section-heading">
           <h2>Quick actions</h2>
-          <SectionLink to="/quick-actions">View all</SectionLink>
+          <SectionLink to="/quick-actions">
+            View all
+          </SectionLink>
         </div>
 
         <QuickActions />
@@ -415,19 +620,30 @@ export function AssistantScreen() {
               Recent memories
             </h2>
 
-            <SectionLink to="/memories">View all</SectionLink>
+            <SectionLink to="/memories">
+              View all
+            </SectionLink>
           </div>
 
           {recent.length ? (
             recent.map((m) => (
-              <Link to="/memories" key={m.id} className="home-empty">
+              <Link
+                to="/memories"
+                key={m.id}
+                className="home-empty"
+              >
                 <div className="empty-icon">
                   <Bookmark />
                 </div>
 
                 <div className="min-w-0">
-                  <strong className="break-words">{m.content}</strong>
-                  <p>{m.category} · Session only</p>
+                  <strong className="break-words">
+                    {m.content}
+                  </strong>
+
+                  <p>
+                    {m.category} · Session only
+                  </p>
                 </div>
               </Link>
             ))
@@ -439,7 +655,9 @@ export function AssistantScreen() {
 
               <div>
                 <strong>Nothing saved yet.</strong>
-                <p>Say “remember this” to keep something.</p>
+                <p>
+                  Say “remember this” to keep something.
+                </p>
               </div>
             </div>
           )}
@@ -452,19 +670,30 @@ export function AssistantScreen() {
               Upcoming reminders
             </h2>
 
-            <SectionLink to="/reminders">View all</SectionLink>
+            <SectionLink to="/reminders">
+              View all
+            </SectionLink>
           </div>
 
           {upcoming.length ? (
             upcoming.map((r) => (
-              <Link to="/reminders" className="home-empty" key={r.id}>
+              <Link
+                to="/reminders"
+                className="home-empty"
+                key={r.id}
+              >
                 <div className="empty-icon">
                   <Bell />
                 </div>
 
                 <div className="min-w-0">
-                  <strong className="break-words">{r.title}</strong>
-                  <p>{dateLabel(r.scheduledAt)} · Not scheduled</p>
+                  <strong className="break-words">
+                    {r.title}
+                  </strong>
+
+                  <p>
+                    {dateLabel(r.scheduledAt)} · Not scheduled
+                  </p>
                 </div>
               </Link>
             ))
@@ -475,8 +704,13 @@ export function AssistantScreen() {
               </div>
 
               <div>
-                <strong>Your next moment is open.</strong>
-                <p>No upcoming reminders in this session.</p>
+                <strong>
+                  Your next moment is open.
+                </strong>
+
+                <p>
+                  No upcoming reminders in this session.
+                </p>
               </div>
             </div>
           )}
@@ -489,7 +723,9 @@ export function AssistantScreen() {
           Local AI assistant
         </span>
 
-        <SectionLink to="/models">Model manager</SectionLink>
+        <SectionLink to="/models">
+          Model manager
+        </SectionLink>
       </footer>
 
       {proposed !== null && (
